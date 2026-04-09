@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Quest: The Learning Adventure</title>
+
+  <!-- React 18 (development build) -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <!-- Babel for in-browser JSX transform -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Tailwind CSS play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js for radar chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* ── Reset & base ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #080818;
+      color: #f1f5f9;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Keyframes ────────────────────────────────────────── */
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.15; transform: scale(0.7); }
+      50%       { opacity: 1;    transform: scale(1.3); }
+    }
+    @keyframes float-up {
+      0%   { opacity: 1; transform: translateY(0)     scale(1);   }
+      80%  { opacity: 1;                                           }
+      100% { opacity: 0; transform: translateY(-90px) scale(1.4); }
+    }
+    @keyframes bounce-in {
+      0%   { transform: scale(0) rotate(-12deg); opacity: 0; }
+      60%  { transform: scale(1.2) rotate(4deg); opacity: 1; }
+      100% { transform: scale(1)  rotate(0deg);  opacity: 1; }
+    }
+    @keyframes slide-up {
+      from { transform: translateY(28px); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+    @keyframes fade-in {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes glow-purple {
+      0%, 100% { box-shadow: 0 0 10px rgba(168,85,247,.4); }
+      50%       { box-shadow: 0 0 35px rgba(168,85,247,.85), 0 0 70px rgba(168,85,247,.25); }
+    }
+    @keyframes combo-pop {
+      0%   { transform: scale(0) rotate(-20deg); opacity: 0; }
+      55%  { transform: scale(1.35) rotate(5deg); }
+      100% { transform: scale(1)   rotate(0deg);  opacity: 1; }
+    }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%     { transform: translateX(-8px); }
+      40%     { transform: translateX(8px); }
+      60%     { transform: translateX(-4px); }
+      80%     { transform: translateX(4px); }
+    }
+    @keyframes level-flash {
+      0%   { opacity: 0; transform: scale(.5) translateY(24px); }
+      20%  { opacity: 1; transform: scale(1.1) translateY(0);   }
+      80%  { opacity: 1; transform: scale(1);                   }
+      100% { opacity: 0; transform: scale(.9) translateY(-24px);}
+    }
+    @keyframes confetti-fall {
+      0%   { transform: translateY(-20px) rotate(0deg);   opacity: 1; }
+      100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+    }
+    @keyframes hero-float {
+      0%,100% { transform: translateY(0);   }
+      50%     { transform: translateY(-14px); }
+    }
+    @keyframes xp-grow {
+      from { width: var(--xp-from); }
+      to   { width: var(--xp-to);   }
+    }
+    @keyframes chest-pulse {
+      0%,100% { transform: scale(1); }
+      50%     { transform: scale(1.18) rotate(4deg); }
+    }
+    @keyframes title-glow {
+      0%,100% { text-shadow: 0 0 20px rgba(167,139,250,.5); }
+      50%     { text-shadow: 0 0 50px rgba(167,139,250,1), 0 0 100px rgba(96,165,250,.4); }
+    }
+
+    /* ── Animation utility classes ────────────────────────── */
+    .anim-float-xp    { animation: float-up   1.5s ease-out forwards; pointer-events: none; }
+    .anim-bounce-in   { animation: bounce-in  .5s  cubic-bezier(.175,.885,.32,1.275) forwards; }
+    .anim-slide-up    { animation: slide-up   .4s  ease-out forwards; }
+    .anim-fade-in     { animation: fade-in    .4s  ease-out; }
+    .anim-glow        { animation: glow-purple 2s  ease-in-out infinite; }
+    .anim-combo       { animation: combo-pop  .4s  cubic-bezier(.175,.885,.32,1.275) forwards; }
+    .anim-shake       { animation: shake      .4s  ease-in-out; }
+    .anim-level-flash { animation: level-flash 2.5s ease-out forwards; }
+    .anim-hero-float  { animation: hero-float  3s  ease-in-out infinite; }
+    .anim-chest       { animation: chest-pulse .6s ease-in-out infinite; }
+    .anim-title-glow  { animation: title-glow  2.5s ease-in-out infinite; }
+    .anim-twinkle     { animation: twinkle ease-in-out infinite; }
+
+    /* ── Interactive button ───────────────────────────────── */
+    .game-btn {
+      transition: transform .15s ease, filter .15s ease;
+      cursor: pointer; user-select: none;
+    }
+    .game-btn:hover  { transform: translateY(-2px); filter: brightness(1.12); }
+    .game-btn:active { transform: translateY(1px) scale(.97); }
+
+    /* ── Answer option rows ───────────────────────────────── */
+    .answer-opt {
+      transition: transform .18s ease, border-color .18s ease, background-color .18s ease;
+      cursor: pointer; border: 2px solid transparent;
+    }
+    .answer-opt:hover          { transform: translateX(8px); }
+    .answer-opt.opt-selected   { transform: translateX(14px) scale(1.02); }
+
+    /* ── Realm cards on the world map ────────────────────── */
+    .realm-card {
+      transition: transform .22s ease, filter .22s ease;
+      cursor: pointer;
+    }
+    .realm-card:hover:not(.realm-locked) { transform: translateY(-6px); filter: brightness(1.14); }
+    .realm-card.realm-locked {
+      opacity: .5; cursor: not-allowed; filter: grayscale(65%);
+    }
+
+    /* ── Gradient text utilities ─────────────────────────── */
+    .text-gradient {
+      background: linear-gradient(135deg, #a78bfa, #60a5fa, #34d399);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .text-gold {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b, #d97706);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+
+    /* ── Starfield background ─────────────────────────────── */
+    .star-layer {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+    }
+
+    /* ── Scrollbar ───────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0a0a1a; }
+    ::-webkit-scrollbar-thumb { background: #3b3282; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback } = React;
+
+    /* ════════════════════════════════════════════════════════
+       PLACEHOLDER — game code will be added in later steps
+       ════════════════════════════════════════════════════════ */
+    function App() {
+      return (
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="text-center">
+            <div className="text-7xl mb-6">⚔️</div>
+            <h1 className="text-4xl font-black text-gradient mb-3">Study Quest</h1>
+            <p className="text-slate-400 text-lg">The Learning Adventure</p>
+            <p className="text-slate-500 text-sm mt-4">Building… (Step 1 / 8 complete)</p>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
