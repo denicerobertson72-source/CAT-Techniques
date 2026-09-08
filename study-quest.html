@@ -159,17 +159,442 @@
   <script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
 
-    /* ════════════════════════════════════════════════════════
-       PLACEHOLDER — game code will be added in later steps
-       ════════════════════════════════════════════════════════ */
+    /* ═══════════════════════════════════════════════════════════════
+       STEP 2 — GAME DATA
+       ═══════════════════════════════════════════════════════════════ */
+
+    // ── Answer options ──────────────────────────────────────────────
+    const ANSWER_OPTIONS = [
+      { value: 0, label: 'Not in my arsenal', sub: 'Never',     xp: 0,   icon: '⬜', color: '#6b7280', border: 'border-gray-600',  bg: 'bg-gray-800/60'  },
+      { value: 1, label: 'Occasional tactic', sub: 'Sometimes', xp: 100, icon: '🔵', color: '#3b82f6', border: 'border-blue-500',   bg: 'bg-blue-900/50'  },
+      { value: 2, label: 'Trusted technique', sub: 'Usually',   xp: 200, icon: '🟢', color: '#22c55e', border: 'border-green-500',  bg: 'bg-green-900/50' },
+      { value: 3, label: 'Signature move!',   sub: 'Always',    xp: 350, icon: '⭐', color: '#f59e0b', border: 'border-amber-400',  bg: 'bg-amber-900/50' },
+    ];
+
+    // ── Hero affinities (cosmetic, chosen at hero creation) ────────
+    const HERO_AFFINITIES = [
+      { id: 'scholar', emoji: '📖', name: 'The Scholar',  desc: 'Seeks deep understanding over surface memorization.' },
+      { id: 'warrior', emoji: '⚔️', name: 'The Warrior',  desc: 'Attacks challenges head-on with raw determination.'  },
+      { id: 'mage',    emoji: '🔮', name: 'The Mage',     desc: 'Seeks hidden patterns and deep connections in knowledge.' },
+      { id: 'ranger',  emoji: '🏹', name: 'The Ranger',   desc: 'Adapts approach flexibly to fit each challenge.'     },
+      { id: 'bard',    emoji: '🎭', name: 'The Bard',     desc: 'Learns best by teaching, explaining, and sharing.'   },
+    ];
+
+    // ── Level thresholds (max possible XP = 60 × 350 = 21 000) ───
+    const LEVELS = [
+      { level: 1, title: 'Novice Seeker',      xpMin: 0,     emoji: '🌱' },
+      { level: 2, title: 'Study Apprentice',   xpMin: 1500,  emoji: '📖' },
+      { level: 3, title: 'Knowledge Scholar',  xpMin: 4000,  emoji: '🎓' },
+      { level: 4, title: 'Learning Adept',     xpMin: 7500,  emoji: '⚔️' },
+      { level: 5, title: 'Wisdom Expert',      xpMin: 12000, emoji: '🔮' },
+      { level: 6, title: 'Study Master',       xpMin: 16000, emoji: '👑' },
+      { level: 7, title: 'Knowledge Legend',   xpMin: 19000, emoji: '🌟' },
+    ];
+
+    // ── Hero classes ───────────────────────────────────────────────
+    const HERO_CLASSES = [
+      { id: 'memory-sage',       name: 'The Memory Sage',        emoji: '🧙',  topSkills: ['retrieval','spaced'],          color: 'purple', ability: 'Photographic Recall',   quote: '"Knowledge sought is knowledge kept."',               desc: 'You wield retrieval practice and spaced repetition with mastery. Your knowledge is iron-clad, stored deep in long-term memory where it never fades.' },
+      { id: 'deep-thinker',      name: 'The Deep Thinker',       emoji: '🔮',  topSkills: ['metacognition','elaboration'], color: 'pink',   ability: 'Inner Sight',           quote: '"Know thyself, know thy knowledge."',                 desc: 'Your self-awareness and ability to connect ideas run deep. You always know exactly what you know — and what you still need to master.' },
+      { id: 'chaos-navigator',   name: 'The Chaos Navigator',    emoji: '🌀',  topSkills: ['interleaving','growth'],       color: 'orange', ability: 'Pattern Weaving',       quote: '"Chaos is the canvas of champions."',                 desc: 'You thrive where others falter. By mixing challenges and embracing struggle as growth, you forge adaptability others only dream of.' },
+      { id: 'crystal-architect', name: 'The Crystal Architect',  emoji: '🏙️',  topSkills: ['organization','planning'],     color: 'blue',   ability: 'Strategic Blueprint',   quote: '"Order is the foundation of mastery."',               desc: 'You build knowledge into elegant structures. Your strategic mind turns chaos into clarity and sprints into well-paced campaigns.' },
+      { id: 'wisdom-teacher',    name: 'The Wisdom Teacher',     emoji: '📣',  topSkills: ['teaching','concrete'],         color: 'yellow', ability: 'Clarifying Voice',      quote: '"To teach is to learn twice."',                       desc: 'You make the complex simple and the abstract real. By teaching and using vivid examples, you solidify knowledge and light the way for others.' },
+      { id: 'focused-monk',      name: 'The Focused Monk',       emoji: '🧘',  topSkills: ['focus','resources'],           color: 'slate',  ability: 'Deep Work Flow',        quote: '"Stillness is the source of all power."',             desc: 'Your discipline and resource mastery create a potent combination. One deep hour of your study outperforms five scattered hours of lesser scholars.' },
+      { id: 'lore-keeper',       name: 'The Lore Keeper',        emoji: '📚',  topSkills: ['resources','organization'],    color: 'indigo', ability: "Curator's Eye",         quote: '"The right source, organized well, unlocks all doors."', desc: 'You know where to find the best knowledge and how to store it perfectly. Your study toolkit is the envy of every scholar in the realm.' },
+      { id: 'balanced-champion', name: 'The Balanced Champion',  emoji: '⚖️',  topSkills: [],                             color: 'green',  ability: 'All-Around Mastery',    quote: '"The complete warrior needs no single secret weapon."', desc: 'You have cultivated a remarkable breadth of study skills. No single weakness can hold you back — your versatility is your greatest weapon.', isBalanced: true },
+      { id: 'growth-seeker',     name: 'The Growth Seeker',      emoji: '🌱',  topSkills: ['growth'],                     color: 'emerald',ability: 'Boundless Potential',   quote: '"The seed of mastery is planted in struggle."',       desc: 'Your belief in growth and willingness to persist sets a powerful foundation. With this mindset, every other skill is within your reach.' },
+      { id: 'aspiring-hero',     name: 'The Aspiring Hero',      emoji: '🌅',  topSkills: [],                             color: 'amber',  ability: 'Infinite Potential',    quote: '"Every legend was once a beginner."',                 desc: 'Your journey is just beginning. The questionnaire has revealed your opportunities — now you have a clear map. Every master started exactly where you stand.', isDefault: true },
+    ];
+
+    // ── Achievements ───────────────────────────────────────────────
+    const ACHIEVEMENTS = [
+      { id: 'recall-champion',    name: 'Recall Champion',    emoji: '🧠', desc: 'Scored 80 %+ in The Memory Citadel',       realmId: 'retrieval'    },
+      { id: 'time-lord',          name: 'Time Lord',          emoji: '⌛', desc: 'Scored 80 %+ in The Temporal Ruins',        realmId: 'spaced'       },
+      { id: 'chaos-weaver',       name: 'Chaos Weaver',       emoji: '🌀', desc: 'Scored 80 %+ in The Crossroads Labyrinth',  realmId: 'interleaving' },
+      { id: 'deep-roots',         name: 'Deep Roots',         emoji: '🌿', desc: 'Scored 80 %+ in The Deep Forest',           realmId: 'elaboration'  },
+      { id: 'inner-eye',          name: 'Inner Eye',          emoji: '🔮', desc: 'Scored 80 %+ in The Mirror Maze',           realmId: 'metacognition'},
+      { id: 'concrete-craftsman', name: 'Concrete Craftsman', emoji: '⚒️', desc: 'Scored 80 %+ in The Ancient Workshop',     realmId: 'concrete'     },
+      { id: 'grand-archivist',    name: 'Grand Archivist',    emoji: '📜', desc: 'Scored 80 %+ in The Crystal Archives',      realmId: 'organization' },
+      { id: 'sages-voice',        name: "Sage's Voice",       emoji: '🗳️', desc: "Scored 80 %+ in The Sage's Tower",          realmId: 'teaching'     },
+      { id: 'zen-mind',           name: 'Zen Mind',           emoji: '🏔️', desc: 'Scored 80 %+ in The Silent Monastery',     realmId: 'focus'        },
+      { id: 'lore-keeper',        name: 'Lore Keeper',        emoji: '📚', desc: 'Scored 80 %+ in The Grand Library',         realmId: 'resources'    },
+      { id: 'war-strategist',     name: 'War Strategist',     emoji: '⚔️', desc: 'Scored 80 %+ in The War Council',           realmId: 'planning'     },
+      { id: 'dragon-slayer',      name: 'Dragon Slayer',      emoji: '🐉', desc: "Scored 80 %+ at The Dragon's Peak",         realmId: 'growth'       },
+      { id: 'combo-master',       name: 'Combo Master',       emoji: '⚡', desc: 'Built a combo streak of 5 or more'                                   },
+      { id: 'perfect-realm',      name: 'Perfect Realm',      emoji: '💎', desc: 'Answered "Signature move!" on every question in a realm'             },
+      { id: 'champion-scholar',   name: 'Champion Scholar',   emoji: '🏆', desc: 'Scored 80 %+ overall across all 12 realms'                          },
+      { id: 'completionist',      name: 'Completionist',      emoji: '✅', desc: 'Conquered all 12 realms'                                             },
+      { id: 'speed-runner',       name: 'Speed Runner',       emoji: '💨', desc: 'Completed a realm in under 90 seconds'                               },
+    ];
+
+    // ── Realms (12 sections, 5 questions each) ─────────────────
+    const REALMS = [
+      {
+        id: 'retrieval', index: 0,
+        name: 'The Memory Citadel', emoji: '🏰',
+        fullTitle: 'Retrieval Practice & Active Learning',
+        accent: '#a855f7', headerFrom: '#581c87', headerTo: '#312e81',
+        cardFrom: '#3b0764', cardTo: '#1e1b4b',
+        boss: 'The Forgetting Shade',
+        lore: 'Deep within the Memory Citadel, ancient scrolls hold the secrets of knowledge. But these secrets reveal themselves only to those who seek them from within — not from re-reading, but from the courage to recall.',
+        definition: 'Retrieval practice means actively recalling information from memory rather than passively re-reading. Testing yourself is far more effective than re-reading or highlighting.',
+        questions: [
+          'I regularly quiz myself (covering notes, using flashcards, explaining aloud) rather than only re-reading or highlighting.',
+          'I practice recalling information out loud or by writing from memory.',
+          'I try to answer practice questions before looking at the solutions.',
+          'I regularly test myself on material without looking at my notes first.',
+          'I use active recall techniques (like the Feynman Technique) to check my understanding.',
+        ],
+        advice: {
+          high:   'Excellent! You understand that testing yourself is the best way to learn. Keep prioritizing active recall over passive review.',
+          medium: 'You do some self-testing, but could be more systematic. Try scheduling regular quiz sessions and using more flashcards or practice problems.',
+          low:    'Start replacing re-reading time with self-quizzing. Cover your notes and try to recall key points, or use flashcards daily — this is your biggest growth opportunity.',
+        },
+      },
+      {
+        id: 'spaced', index: 1,
+        name: 'The Temporal Ruins', emoji: '⌛',
+        fullTitle: 'Spaced Repetition',
+        accent: '#14b8a6', headerFrom: '#134e4a', headerTo: '#1e3a5f',
+        cardFrom: '#042f2e', cardTo: '#0c1a2e',
+        boss: 'The Cramming Wraith',
+        lore: 'Time is both your ally and enemy in the Temporal Ruins. Those who cram may pass the gate — but the Cramming Wraith erases all memory by morning. Only those who return again and again truly conquer this realm.',
+        definition: 'Spaced repetition means reviewing material at gradually increasing intervals. This fights the forgetting curve and moves information into long-term memory far more effectively than cramming.',
+        questions: [
+          'I review material multiple times over days/weeks rather than cramming the night before.',
+          'I revisit older material regularly, not just new content.',
+          'I use a system (like a spaced repetition app or schedule) to plan when I review topics.',
+          'I space out my study sessions rather than doing marathon sessions.',
+          'I review material even after I feel I know it well.',
+        ],
+        advice: {
+          high:   'Great work! You understand the power of spacing. Keep reviewing old material alongside new topics.',
+          medium: 'You space out some reviews, but could be more systematic. Consider using Anki or creating a review calendar.',
+          low:    'Spacing is crucial for long-term retention. Start reviewing each topic at 1 day, 3 days, 1 week, and 2 weeks after first learning it.',
+        },
+      },
+      {
+        id: 'interleaving', index: 2,
+        name: 'The Crossroads Labyrinth', emoji: '🌀',
+        fullTitle: 'Interleaving & Mixing',
+        accent: '#f97316', headerFrom: '#7c2d12', headerTo: '#451a03',
+        cardFrom: '#431407', cardTo: '#1c0a03',
+        boss: 'The Block-Mind Golem',
+        lore: 'The Crossroads Labyrinth shifts constantly. The Block-Mind Golem can only walk in straight lines — one path, one topic, forever. Only those who weave between paths can navigate to the treasure beyond.',
+        definition: 'Interleaving means mixing different topics or problem types in one session rather than doing all of one type before moving on. This builds flexible knowledge that transfers to new situations.',
+        questions: [
+          'I mix different types of problems or topics within a single study session.',
+          'I avoid studying just one chapter or topic for hours straight.',
+          'When practicing problems, I shuffle different types rather than doing all of one type.',
+          'I review multiple subjects or topics in rotation rather than blocking them.',
+          'I intentionally alternate between related concepts to understand their differences.',
+        ],
+        advice: {
+          high:   'Excellent! Mixing topics improves discrimination and flexible thinking. Continue this practice.',
+          medium: 'You mix topics sometimes. Try deliberately shuffling practice problems and alternating related concepts more consistently.',
+          low:    'Start mixing different problem types each session instead of blocking. Do problems 1, 5, 9 rather than 1–10 in order — it feels harder but leads to far better learning.',
+        },
+      },
+      {
+        id: 'elaboration', index: 3,
+        name: 'The Deep Forest', emoji: '🌿',
+        fullTitle: 'Elaboration & Connection',
+        accent: '#22c55e', headerFrom: '#14532d', headerTo: '#064e3b',
+        cardFrom: '#052e16', cardTo: '#022c22',
+        boss: 'The Rote Shadow',
+        lore: 'The Deep Forest rewards those who ask "why." The Rote Shadow haunts those who only memorize — it strips meaning from facts, leaving hollow words. Only those who build connections between ideas find the path through.',
+        definition: 'Elaboration means actively connecting new information to existing knowledge, asking "why" and "how," and creating meaningful relationships between concepts.',
+        questions: [
+          'I ask myself how new material relates to things I already know.',
+          'I create examples or analogies to understand new concepts.',
+          'I think about "why" something is true, not just "what" it is.',
+          'I connect concepts across different topics or courses.',
+          "I try to explain new material in my own words and relate it to real-world situations.",
+        ],
+        advice: {
+          high:   "Great! You're building rich connections. Keep asking 'why' and 'how does this relate to…'",
+          medium: 'You make some connections. Try being more deliberate: for each new concept, write down 2–3 related ideas you already know.',
+          low:    "Start asking 'How is this like…?' and 'Why does this work?' for every new concept. Create your own examples and analogies.",
+        },
+      },
+      {
+        id: 'metacognition', index: 4,
+        name: 'The Mirror Maze', emoji: '🔮',
+        fullTitle: 'Metacognition & Self-Monitoring',
+        accent: '#ec4899', headerFrom: '#831843', headerTo: '#4c0519',
+        cardFrom: '#500724', cardTo: '#1f0210',
+        boss: 'The Illusion of Competence',
+        lore: "The Mirror Maze is the most treacherous realm. Every mirror shows you what you want to see — not what is true. The Illusion of Competence feeds on scholars who re-read and think they're ready. Only true self-knowledge breaks the spell.",
+        definition: "Metacognition is 'thinking about thinking' — being aware of what you truly know vs. what just feels familiar. Good metacognition helps you study efficiently by focusing on actual weak points.",
+        questions: [
+          'I can accurately identify which topics I understand vs. which I need more work on.',
+          'I test myself to check my understanding rather than assuming I know material.',
+          'I reflect on which study methods work best for me.',
+          'I track my mistakes and patterns to identify weak areas.',
+          'I regularly ask myself "Do I really understand this, or does it just feel familiar?"',
+        ],
+        advice: {
+          high:   'Excellent self-awareness! You know your strengths and weaknesses. Keep using this to guide your study priorities.',
+          medium: 'You have some awareness but could track your understanding more systematically. Keep an error log and test yourself more to reveal gaps.',
+          low:    'Illusions of competence are common. Start testing yourself more to reveal what you actually do not know. Track your mistakes and weak areas carefully.',
+        },
+      },
+      {
+        id: 'concrete', index: 5,
+        name: 'The Ancient Workshop', emoji: '⚒️',
+        fullTitle: 'Concrete Examples & Application',
+        accent: '#f59e0b', headerFrom: '#78350f', headerTo: '#451a03',
+        cardFrom: '#3d1a00', cardTo: '#1a0a00',
+        boss: 'The Abstract Specter',
+        lore: 'The Ancient Workshop is where ideas are forged into reality. The Abstract Specter floats above the ground, untouchable — it knows definitions but cannot build anything. Only those who craft real examples and solve real problems wield true power.',
+        definition: 'Using concrete examples grounds abstract concepts in specific, real instances. Application practice helps you recognize when and how to use concepts in new contexts.',
+        questions: [
+          'I create or find specific examples for abstract concepts.',
+          'I practice applying concepts to solve problems, not just memorizing definitions.',
+          'I work through practice problems and real-world applications.',
+          'I can explain concepts using concrete examples rather than just abstract descriptions.',
+          'I regularly try to use what I learn in different contexts or scenarios.',
+        ],
+        advice: {
+          high:   'Great! Using examples and application builds deep understanding. Keep practicing in varied contexts.',
+          medium: 'You use some examples. Try creating at least 3 concrete examples for every abstract concept you learn.',
+          low:    'Start by creating one specific example for each new concept. Then practice applying it in different scenarios or problem types.',
+        },
+      },
+      {
+        id: 'organization', index: 6,
+        name: 'The Crystal Archives', emoji: '📜',
+        fullTitle: 'Organization & Structure',
+        accent: '#3b82f6', headerFrom: '#1e3a8a', headerTo: '#1e1b4b',
+        cardFrom: '#0f1f5c', cardTo: '#0a0f2e',
+        boss: 'The Chaos Daemon',
+        lore: 'The Crystal Archives store all knowledge in perfect order — but the Chaos Daemon scatters everything it touches into useless piles. Only scholars who build clear hierarchies and meaningful structures can find what they need when they need it.',
+        definition: 'Organization means structuring information into hierarchies, categories, or frameworks rather than keeping it as isolated facts. Well-organized information is dramatically easier to recall and use.',
+        questions: [
+          'I organize my notes into clear hierarchies or categories.',
+          'I create outlines, concept maps, or diagrams to show relationships.',
+          'I group related information together in meaningful ways.',
+          'I use headings, subheadings, and visual structure in my notes.',
+          'I can explain how different concepts relate to each other in a structured way.',
+        ],
+        advice: {
+          high:   'Excellent! Structured information is easier to recall. Keep organizing and creating visual frameworks.',
+          medium: 'You have some organization. Try creating concept maps or outlines that show the "big picture" of how topics connect.',
+          low:    "Start by creating simple outlines or mind maps for each major topic. Show how subtopics relate to main ideas and to each other.",
+        },
+      },
+      {
+        id: 'teaching', index: 7,
+        name: "The Sage's Tower", emoji: '🗳️',
+        fullTitle: 'Teaching & Explanation',
+        accent: '#eab308', headerFrom: '#713f12', headerTo: '#451a03',
+        cardFrom: '#3d2100', cardTo: '#1a0e00',
+        boss: 'The Silent Hoarder',
+        lore: "The Silent Hoarder sits atop the tower surrounded by all the world's knowledge — but never speaks a word of it. Knowledge locked inside one mind dies there. The Sage's Tower rewards those who give knowledge voice and share it freely.",
+        definition: "Teaching or explaining forces you to organize knowledge clearly, identify gaps, and articulate precisely. This is one of the most powerful learning techniques known to science.",
+        questions: [
+          'I explain concepts out loud as if teaching someone else.',
+          'I study with others and take turns explaining topics.',
+          'I use the "Feynman Technique" — explaining in simple terms to identify gaps.',
+          'I help others understand material, which deepens my own understanding.',
+          'I regularly verbalize my understanding rather than just thinking silently.',
+        ],
+        advice: {
+          high:   'Excellent! Teaching is one of the best ways to learn. Keep explaining and helping others.',
+          medium: "You do some explaining. Try the Feynman Technique: explain each concept as if to a 10-year-old, noting where you struggle.",
+          low:    "Start explaining concepts out loud to yourself or a study partner. If you can't explain it simply, you don't understand it well enough yet.",
+        },
+      },
+      {
+        id: 'focus', index: 8,
+        name: 'The Silent Monastery', emoji: '🏔️',
+        fullTitle: 'Focus & Distraction Management',
+        accent: '#94a3b8', headerFrom: '#1e293b', headerTo: '#0f172a',
+        cardFrom: '#0f1623', cardTo: '#070b12',
+        boss: 'The Distraction Demon',
+        lore: 'The monks of the Silent Monastery achieve mastery through absolute concentration. The Distraction Demon sends notifications, buzzes, and pings — and every scholar who answers loses the thread of deep thought. Silence is the weapon here.',
+        definition: 'Deep, focused work is exponentially more productive than distracted studying. Even having your phone visible (not just on) measurably reduces cognitive capacity.',
+        questions: [
+          'I study in a distraction-free environment (phone away, notifications off).',
+          'I can maintain focus for sustained periods (25+ minutes at a time).',
+          'I avoid multitasking during study sessions.',
+          'I take strategic breaks to maintain focus rather than pushing through fatigue.',
+          'I plan my study sessions and stick to focused work periods.',
+        ],
+        advice: {
+          high:   'Great focus management! Deep work is highly productive. Keep protecting your attention.',
+          medium: 'You maintain some focus but could reduce distractions further. Try the Pomodoro Technique: 25 min focused work, 5 min break.',
+          low:    'Distractions are dramatically reducing your efficiency. Start by removing your phone from the room and using website blockers during study time.',
+        },
+      },
+      {
+        id: 'resources', index: 9,
+        name: 'The Grand Library', emoji: '📚',
+        fullTitle: 'Resource Selection & Usage',
+        accent: '#6366f1', headerFrom: '#312e81', headerTo: '#1e1b4b',
+        cardFrom: '#1e1a50', cardTo: '#0d0b28',
+        boss: 'The Random Search Golem',
+        lore: 'The Grand Library holds infinite knowledge — but the Random Search Golem wanders its halls forever, pulling books at random, never finding gold. Only those who seek quality over quantity, and use resources actively, leave the library wiser.',
+        definition: 'Using the right resources and knowing how to use them effectively is crucial. Quality practice problems and clear explanations accelerate learning far beyond random internet sources.',
+        questions: [
+          'I use high-quality textbooks, videos, or resources (not just random Google results).',
+          'I work through official practice problems or past exams when available.',
+          "I seek out multiple explanations when I don't understand something.",
+          'I use resources actively (taking notes, doing problems) rather than passively consuming.',
+          'I identify and use the best resources for each topic rather than just whatever is convenient.',
+        ],
+        advice: {
+          high:   'Excellent! You know how to find and use quality resources. Keep seeking out the best materials.',
+          medium: 'You use some good resources. Prioritize official practice problems and well-reviewed textbooks over random internet sources.',
+          low:    'Start by identifying the 1–2 highest-quality resources for each subject (ask professors or top students). Work through practice problems from these sources.',
+        },
+      },
+      {
+        id: 'planning', index: 10,
+        name: 'The War Council Chamber', emoji: '⚔️',
+        fullTitle: 'Planning & Time Management',
+        accent: '#ef4444', headerFrom: '#7f1d1d', headerTo: '#4c0519',
+        cardFrom: '#450a0a', cardTo: '#1a0505',
+        boss: 'The Last-Minute Chaos Beast',
+        lore: 'The Last-Minute Chaos Beast grows larger every hour a scholar procrastinates. By the time it reaches full size — the night before the exam — it is undefeatable. The War Council Chamber rewards those who plan battles weeks in advance and arrive prepared.',
+        definition: 'Effective planning means allocating time based on topic difficulty and importance, starting early, and avoiding cramming. Good time management prevents last-minute stress and allows for proper spacing and review.',
+        questions: [
+          'I plan out my study schedule in advance rather than studying reactively.',
+          'I allocate more time to difficult topics and less to easy ones.',
+          'I start studying well before exams rather than cramming.',
+          'I break large tasks into smaller, manageable pieces.',
+          'I track how I spend my study time and adjust based on what works.',
+        ],
+        advice: {
+          high:   "Great planning! You're proactive and strategic with your time. Keep tracking and adjusting.",
+          medium: 'You do some planning. Try creating a weekly study schedule that allocates more time to your weaker subjects.',
+          low:    "Start planning each week's study sessions on Sunday. Identify your 3 highest-priority topics and schedule time for them first.",
+        },
+      },
+      {
+        id: 'growth', index: 11,
+        name: "The Dragon's Peak", emoji: '🐉',
+        fullTitle: 'Growth Mindset & Persistence',
+        accent: '#f97316', headerFrom: '#7c2d12', headerTo: '#7f1d1d',
+        cardFrom: '#3d1200', cardTo: '#1a0600',
+        boss: 'The Fixed Mind Dragon',
+        lore: "The Fixed Mind Dragon guards the summit with one belief: 'You cannot improve. You were born with what you have.' Every scholar who believes this lie turns back. Those who answer 'Not yet' — and climb anyway — slay the dragon and claim the peak.",
+        definition: "A growth mindset means believing abilities can be developed through effort. Students with growth mindsets persist longer, embrace challenges, and ultimately achieve more than equally-talented peers with fixed mindsets.",
+        questions: [
+          "I view difficult material as a challenge to overcome, not as proof I can't do it.",
+          "I persist when I don't understand something rather than giving up quickly.",
+          'I believe I can improve my abilities through effort and better strategies.',
+          'I see mistakes and struggles as part of learning, not as failures.',
+          'I seek out challenging material to grow rather than staying in my comfort zone.',
+        ],
+        advice: {
+          high:   'Excellent mindset! Your persistence and belief in growth will serve you well. Keep embracing challenges.',
+          medium: 'You show some persistence but may doubt yourself when things get hard. Remember: struggle means you are learning.',
+          low:    "Start reframing challenges as opportunities. When you struggle, say 'I can't do this YET' and focus on which strategy to try next.",
+        },
+      },
+    ];
+
+    /* ═══════════════════════════════════════════════════════════════
+       HELPER FUNCTIONS
+       ═══════════════════════════════════════════════════════════════ */
+
+    function getLevel(xp) {
+      for (let i = LEVELS.length - 1; i >= 0; i--) {
+        if (xp >= LEVELS[i].xpMin) return LEVELS[i];
+      }
+      return LEVELS[0];
+    }
+
+    function getNextLevel(xp) {
+      return LEVELS.find(l => l.xpMin > xp) || null;
+    }
+
+    function getXPProgress(xp) {
+      const cur  = getLevel(xp);
+      const next = getNextLevel(xp);
+      if (!next) return 100;
+      return Math.round(((xp - cur.xpMin) / (next.xpMin - cur.xpMin)) * 100);
+    }
+
+    function getRealmScore(realmId, answers) {
+      const realm = REALMS.find(r => r.id === realmId);
+      if (!realm) return { score: 0, maxScore: 0, percentage: 0, answeredCount: 0, totalQuestions: 0 };
+      let score = 0, answeredCount = 0;
+      realm.questions.forEach((_, i) => {
+        const v = answers[`${realmId}-${i}`];
+        if (v !== undefined) { score += v; answeredCount++; }
+      });
+      const maxScore = realm.questions.length * 3;
+      return { score, maxScore, percentage: answeredCount > 0 ? Math.round((score / maxScore) * 100) : 0, answeredCount, totalQuestions: realm.questions.length };
+    }
+
+    function isRealmComplete(realmId, answers) {
+      const realm = REALMS.find(r => r.id === realmId);
+      return realm ? realm.questions.every((_, i) => answers[`${realmId}-${i}`] !== undefined) : false;
+    }
+
+    function getOverallScore(answers) {
+      let s = 0, m = 0;
+      REALMS.forEach(r => { const sc = getRealmScore(r.id, answers); s += sc.score; m += sc.maxScore; });
+      return { score: s, maxScore: m, percentage: m > 0 ? Math.round((s / m) * 100) : 0 };
+    }
+
+    function determineHeroClass(answers) {
+      const scores = REALMS.map(r => ({ id: r.id, ...getRealmScore(r.id, answers) }))
+                           .filter(s => s.answeredCount === s.totalQuestions);
+      if (scores.length < 6) return HERO_CLASSES.find(c => c.isDefault);
+      const overall = getOverallScore(answers);
+      if (overall.percentage < 40) return HERO_CLASSES.find(c => c.isDefault);
+      const pcts = scores.map(s => s.percentage);
+      if (Math.max(...pcts) - Math.min(...pcts) <= 20 && overall.percentage >= 60)
+        return HERO_CLASSES.find(c => c.isBalanced);
+      const top2 = [...scores].sort((a, b) => b.percentage - a.percentage).slice(0, 2).map(s => s.id);
+      let best = null, bestMatch = -1;
+      HERO_CLASSES.filter(c => !c.isBalanced && !c.isDefault).forEach(cls => {
+        const m = cls.topSkills.filter(s => top2.includes(s)).length;
+        if (m > bestMatch) { bestMatch = m; best = cls; }
+      });
+      return best || HERO_CLASSES.find(c => c.isDefault);
+    }
+
+    function calcAchievements(answers, maxCombo, realmTimes = {}) {
+      const earned = new Set();
+      REALMS.forEach(realm => {
+        const sc = getRealmScore(realm.id, answers);
+        if (sc.answeredCount < sc.totalQuestions) return;
+        if (sc.percentage >= 80) {
+          const a = ACHIEVEMENTS.find(a => a.realmId === realm.id);
+          if (a) earned.add(a.id);
+        }
+        if (realm.questions.every((_, i) => answers[`${realm.id}-${i}`] === 3)) earned.add('perfect-realm');
+        if (realmTimes[realm.id] && realmTimes[realm.id] < 90000) earned.add('speed-runner');
+      });
+      if (REALMS.every(r => isRealmComplete(r.id, answers))) earned.add('completionist');
+      if (getOverallScore(answers).percentage >= 80) earned.add('champion-scholar');
+      if (maxCombo >= 5) earned.add('combo-master');
+      return [...earned];
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       PLACEHOLDER APP — updated in steps 3–8
+       ═══════════════════════════════════════════════════════════════ */
     function App() {
       return (
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="text-center">
-            <div className="text-7xl mb-6">⚔️</div>
+        <div className="flex items-center justify-center min-h-screen p-6">
+          <div className="text-center max-w-lg">
+            <div className="text-7xl mb-6 anim-hero-float inline-block">⚔️</div>
             <h1 className="text-4xl font-black text-gradient mb-3">Study Quest</h1>
-            <p className="text-slate-400 text-lg">The Learning Adventure</p>
-            <p className="text-slate-500 text-sm mt-4">Building… (Step 1 / 8 complete)</p>
+            <p className="text-slate-400 text-lg mb-6">The Learning Adventure</p>
+            <div className="bg-slate-800/60 rounded-2xl p-6 text-left space-y-2 text-sm text-slate-300 mb-6">
+              <p>✅ <strong className="text-white">{REALMS.length}</strong> realms loaded</p>
+              <p>✅ <strong className="text-white">{REALMS.reduce((s,r)=>s+r.questions.length,0)}</strong> questions loaded</p>
+              <p>✅ <strong className="text-white">{LEVELS.length}</strong> levels defined</p>
+              <p>✅ <strong className="text-white">{HERO_CLASSES.length}</strong> hero classes defined</p>
+              <p>✅ <strong className="text-white">{ACHIEVEMENTS.length}</strong> achievements defined</p>
+              <p>✅ <strong className="text-white">{HERO_AFFINITIES.length}</strong> hero affinities defined</p>
+              <p>✅ Helper functions: getLevel, getRealmScore, determineHeroClass, calcAchievements</p>
+            </div>
+            <p className="text-slate-500 text-sm">Step 2 / 8 complete — screens added next</p>
           </div>
         </div>
       );
